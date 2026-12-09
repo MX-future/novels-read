@@ -42,11 +42,17 @@ class MainFlutterWindow: NSWindow {
     self.styleMask.insert(.miniaturizable)
     self.styleMask.insert(.resizable)
 
-    // 监听窗口尺寸变化,保存 frame 供下次启动恢复
+    // 监听窗口尺寸与位置变化,保存 frame 供下次启动恢复
     NotificationCenter.default.addObserver(
       self,
-      selector: #selector(windowDidResize(_:)),
+      selector: #selector(windowDidChangeFrame(_:)),
       name: NSWindow.didResizeNotification,
+      object: self,
+    )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(windowDidChangeFrame(_:)),
+      name: NSWindow.didMoveNotification,
       object: self,
     )
 
@@ -92,8 +98,8 @@ class MainFlutterWindow: NSWindow {
     super.awakeFromNib()
   }
 
-  /// 窗口尺寸变化时保存 frame(位置 + 大小)。
-  @objc private func windowDidResize(_ notification: Notification) {
+  /// 窗口尺寸或位置变化时保存 frame(位置 + 大小)。
+  @objc private func windowDidChangeFrame(_ notification: Notification) {
     UserDefaults.standard.set(NSStringFromRect(self.frame), forKey: Self.frameKey)
   }
 
@@ -193,16 +199,17 @@ class MainFlutterWindow: NSWindow {
   /// 把恢复的 frame 限制在可见屏幕内,避免显示器变化后窗口跑到屏幕外。
   private static func visibleRect(_ rect: NSRect) -> NSRect? {
     guard rect.width >= 100, rect.height >= 100 else { return nil }
-    guard let screen = NSScreen.main else { return rect }
-    let visible = screen.visibleFrame
-    // 若窗口与可见区域完全不相交,则移动到可见区域左上角
-    if rect.maxX <= visible.minX || rect.minX >= visible.maxX ||
-       rect.maxY <= visible.minY || rect.minY >= visible.maxY {
-      var fixed = rect
-      fixed.origin.x = visible.minX + (visible.width - rect.width) / 2
-      fixed.origin.y = visible.minY + (visible.height - rect.height) / 2
-      return fixed
+    let screens = NSScreen.screens
+    if screens.isEmpty { return rect }
+    if screens.contains(where: { $0.visibleFrame.intersects(rect) }) {
+      return rect
     }
-    return rect
+    guard let visible = NSScreen.main?.visibleFrame ?? screens.first?.visibleFrame else {
+      return rect
+    }
+    var fixed = rect
+    fixed.origin.x = visible.minX + (visible.width - rect.width) / 2
+    fixed.origin.y = visible.minY + (visible.height - rect.height) / 2
+    return fixed
   }
 }

@@ -254,15 +254,24 @@ class EpubService {
     return File(p.join(dir.path, '$bookId.json'));
   }
 
+  static Future<File> _metaFile(String bookId) async {
+    final dir = await _booksDir();
+    return File(p.join(dir.path, '$bookId.meta.json'));
+  }
+
   static Future<void> _writeBookFile(Book book) async {
     final file = await _bookFile(book.id);
     await file.writeAsString(jsonEncode(book.toJson()));
+    final metaFile = await _metaFile(book.id);
+    await metaFile.writeAsString(jsonEncode(BookMeta.fromBook(book).toJson()));
   }
 
   static Future<void> deleteBook(String bookId) async {
     final dir = await _booksDir();
     final jsonFile = File(p.join(dir.path, '$bookId.json'));
     if (await jsonFile.exists()) await jsonFile.delete();
+    final metaFile = File(p.join(dir.path, '$bookId.meta.json'));
+    if (await metaFile.exists()) await metaFile.delete();
     for (final ext in ['png', 'jpg']) {
       final cover = File(p.join(dir.path, '$bookId.$ext'));
       if (await cover.exists()) await cover.delete();
@@ -301,11 +310,23 @@ class EpubService {
     final metas = <BookMeta>[];
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
-      if (!entity.path.endsWith('.json')) continue;
+      final path = entity.path;
+      if (!path.endsWith('.json') || path.endsWith('.meta.json')) continue;
       try {
+        final bookId = p.basenameWithoutExtension(path);
+        final metaFile = File(p.join(dir.path, '$bookId.meta.json'));
+        if (await metaFile.exists()) {
+          final metaJson = await metaFile.readAsString();
+          metas.add(
+              BookMeta.fromJson(jsonDecode(metaJson) as Map<String, dynamic>));
+          continue;
+        }
+        // 兼容旧书：首次从整书 JSON 解析并补写轻量 .meta.json
         final json = await entity.readAsString();
         final book = Book.fromJson(jsonDecode(json) as Map<String, dynamic>);
-        metas.add(BookMeta.fromBook(book));
+        final meta = BookMeta.fromBook(book);
+        metas.add(meta);
+        await metaFile.writeAsString(jsonEncode(meta.toJson()));
       } catch (_) {
         // 忽略损坏的文件
       }

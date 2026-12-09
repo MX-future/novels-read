@@ -75,6 +75,24 @@ class BookMeta {
         chapterCount: book.chapters.length,
         sourcePath: book.sourcePath,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'author': author,
+        'coverPath': coverPath,
+        'chapterCount': chapterCount,
+        'sourcePath': sourcePath,
+      };
+
+  factory BookMeta.fromJson(Map<String, dynamic> json) => BookMeta(
+        id: json['id'] as String,
+        title: json['title'] as String? ?? '未知书名',
+        author: json['author'] as String? ?? '未知作者',
+        coverPath: json['coverPath'] as String?,
+        chapterCount: json['chapterCount'] as int? ?? 0,
+        sourcePath: json['sourcePath'] as String? ?? '',
+      );
 }
 
 class ReadingProgress {

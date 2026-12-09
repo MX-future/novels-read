@@ -45,8 +45,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Size _paginatedSize = Size.zero;
   Timer? _layoutDebouncer;
   Timer? _saveDebouncer;
-  bool _uiVisible = false;
-  Timer? _uiHideTimer;
   bool _topBarVisible = false;
   Timer? _topBarHideTimer;
   String? _highlightKeyword;
@@ -91,7 +89,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void dispose() {
     _saveDebouncer?.cancel();
     _layoutDebouncer?.cancel();
-    _uiHideTimer?.cancel();
     _topBarHideTimer?.cancel();
     _flushProgress();
     // 返回书架时恢复窗口标题
@@ -111,19 +108,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _scheduleSave() {
     _saveDebouncer?.cancel();
     _saveDebouncer = Timer(const Duration(milliseconds: 500), _flushProgress);
-  }
-
-  void _showUi() {
-    _uiHideTimer?.cancel();
-    if (!_uiVisible && mounted) setState(() => _uiVisible = true);
-    _uiHideTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _uiVisible = false);
-    });
-  }
-
-  void _hideUi() {
-    _uiHideTimer?.cancel();
-    if (_uiVisible && mounted) setState(() => _uiVisible = false);
   }
 
   /// 显示顶部工具栏(仅当鼠标在顶部区域)
@@ -168,6 +152,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Future<void> _paginateCurrentChapter() async {
     if (_pageSize == Size.zero) return;
+    if (widget.book.chapters.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _paginating = false;
+          _ready = true;
+        });
+      }
+      return;
+    }
     final cached = _pagesCache[_chapterIndex];
     // 缓存与当前尺寸匹配:直接可用
     if (cached != null && _paginatedSize == _pageSize) {
@@ -342,7 +335,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 } else if (_topBarVisible) {
                   _hideTopBar();
                 }
-                _showUi();
               },
               child: Stack(
                 fit: StackFit.expand,
@@ -443,24 +435,21 @@ class _ReaderScreenState extends State<ReaderScreen> {
     required VoidCallback onTap,
     required (Color, Color, Color, Color) colors,
   }) {
-    return MouseRegion(
-      onEnter: (_) => _showUi(),
-      child: Tooltip(
-        message: icon == Icons.chevron_left_rounded ? '上一页' : '下一页',
-        child: Material(
-          // 常驻半透明按钮: 平时隐约可见, hover 时变明显
-          color: colors.$1.withValues(alpha: 0.35),
+    return Tooltip(
+      message: icon == Icons.chevron_left_rounded ? '上一页' : '下一页',
+      child: Material(
+        // 常驻半透明按钮: 平时隐约可见, hover 时变明显
+        color: colors.$1.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(10),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(10),
-            hoverColor: colors.$1.withValues(alpha: 0.82),
-            child: Container(
-              width: 36,
-              height: 72,
-              alignment: Alignment.center,
-              child: Icon(icon, size: 26, color: colors.$3),
-            ),
+          hoverColor: colors.$1.withValues(alpha: 0.82),
+          child: Container(
+            width: 36,
+            height: 72,
+            alignment: Alignment.center,
+            child: Icon(icon, size: 26, color: colors.$3),
           ),
         ),
       ),
@@ -479,7 +468,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
             child: Center(
               child: Padding(
                 // 左右留出按钮区域,避免书名与按钮重叠
-                padding: const EdgeInsets.symmetric(horizontal: 220),
+                padding: const EdgeInsets.only(left: 128, right: 128),
                 child: Text(
                   widget.book.title,
                   maxLines: 1,
@@ -573,6 +562,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Widget _buildPageArea((Color, Color, Color, Color) colors) {
+    if (widget.book.chapters.isEmpty) {
+      return Center(
+        child: Text(
+          '本书暂无可读章节',
+          style: TextStyle(color: colors.$3, fontSize: 14),
+        ),
+      );
+    }
     // 注意:这里不看 _paginating——重排时若已有旧内容(尺寸/字号变化),
     // 继续显示旧内容直到新分页完成,避免闪成 loading
     if (!_ready || _currentPages.isEmpty) {
@@ -633,7 +630,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Future<void> _showChapterList() async {
-    _uiHideTimer?.cancel();
     final selected = await showDialog<int>(
       context: context,
       builder: (ctx) => _ChapterListDialog(
@@ -646,12 +642,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
       await _jumpToChapter(selected);
     } else if (mounted) {
       _focusNode.requestFocus();
-      _showUi();
     }
   }
 
   Future<void> _showSearchPanel() async {
-    _uiHideTimer?.cancel();
     final result = await showDialog<_SearchResult>(
       context: context,
       builder: (ctx) => _SearchDialog(
@@ -684,7 +678,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
       });
     } else if (mounted) {
       _focusNode.requestFocus();
-      _showUi();
     }
   }
 
@@ -707,7 +700,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Future<void> _showSettingsPanel() async {
-    _uiHideTimer?.cancel();
     await showDialog<void>(
       context: context,
       builder: (ctx) => _SettingsDialog(
@@ -717,14 +709,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     );
     if (mounted) {
       _focusNode.requestFocus();
-      _showUi();
     }
-  }
-}
-
-extension on Color {
-  Color computeTrack() {
-    return withValues(alpha: 0.1);
   }
 }
 
@@ -825,7 +810,7 @@ class _SearchDialog extends StatefulWidget {
   final Book book;
   final (Color, Color, Color, Color) colors;
 
-  const _SearchDialog({super.key, required this.book, required this.colors});
+  const _SearchDialog({required this.book, required this.colors});
 
   @override
   State<_SearchDialog> createState() => _SearchDialogState();

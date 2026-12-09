@@ -787,11 +787,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
             onTap: _openWatchFolderSettings,
             borderRadius: BorderRadius.circular(8),
             hoverColor: hover,
-            child: const SizedBox(
+            child: SizedBox(
               height: 40,
               child: Center(
                 child: Icon(
-                  Icons.folder_special_outlined,
+                  configured
+                      ? Icons.folder_special_outlined
+                      : Icons.create_new_folder_outlined,
                   size: 19,
                   color: AppTheme.primaryDark,
                 ),

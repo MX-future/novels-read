@@ -66,9 +66,9 @@ lib/
 ├── screens/
 │   ├── library_screen.dart      # 书架页：侧边栏 + 书库网格 + 空状态 + 打开书切换 ReaderScreen
 │   ├── fanqie_import_dialog.dart# 番茄在线导入对话框（链接/ID → 确认书籍与范围 → 可选登录Cookie → 进度下载）
-│   └── reader_screen.dart       # 阅读页（1560 行，核心）：沉浸式布局 + 分页 + 键盘 + 搜索/设置/目录对话框
+│   └── reader_screen.dart       # 阅读页（约 1580 行，核心）：沉浸式布局 + 分页 + 键盘 + 搜索/设置/目录对话框
 ├── services/
-│   ├── epub_service.dart        # EPUB 解析（epubx）：章节内容 → 纯文本、封面、元数据；另暴露 saveBook/saveCover 供番茄入库
+│   ├── epub_service.dart        # EPUB 解析（epubx）：章节内容 → 纯文本、封面、元数据（含 .meta.json 侧边缓存）；另暴露 saveBook/saveCover 供番茄入库
 │   ├── txt_importer.dart        # TXT 解析：编码探测（UTF-8/16/GBK）+ 章节切分，返回 Book 不落盘
 │   ├── watch_folder_service.dart # 自动导入目录：bookmark 授权恢复 + 扫描去重入库
 │   ├── gbk_table.dart           # GBK→Unicode 对照表（base64 内联 48KB，自动生成，勿手改）
@@ -96,7 +96,7 @@ lib/
     └── book_sidebar_tile.dart   # 侧边栏书籍条目（进度百分比）
 macos/
 └── Runner/
-    ├── MainFlutterWindow.swift  # 原生窗口：标题栏透明 + 全尺寸内容 + setTitle MethodChannel
+    ├── MainFlutterWindow.swift  # 原生窗口：标题栏透明 + 全尺寸内容 + 窗口位置/尺寸记忆（多屏） + setTitle/watchfolder MethodChannel
     ├── AppDelegate.swift
     └── Info.plist               # CFBundleName=书架（PRODUCT_NAME）
 assets/
@@ -251,6 +251,10 @@ test/                            # 101 个用例（pagination/settings/progress/
 
 25. **TXT 章节切分别只匹配"第 X 章"前缀**：正文里「第二章正文开始。剧情继续……」这类句子同样以「第 X 章」开头，早期正则 `[^\n]{0,40}$` 会把它当标题，导致标题错位、正文被劈开。现行规则：标题正文 ≤30 字且**不允许出现 `。!?;，,、:：`**，同时必须独占一行。改动这条正则后务必用 `dart run tool/test_txt.dart` 回归（含 GBK/UTF-8 双样本 + 无标题兜底切分）。
 
+26. **书架列表不要全量读盘反序列化整本正文**（2026-12-09 修复）：`EpubService.listBooks()` 早期每次刷新都会读取所有 `{id}.json`（含全部章节正文）只为提取 `BookMeta`。现已改为保存时同步写轻量 `{id}.meta.json` 侧边缓存，`listBooks()` 优先读 `.meta.json`（旧书首次自动补写），`deleteBook()` 同步删除 `.meta.json`。
+
+27. **阅读页空章节与窗口边界**（2026-12-09 修复）：`ReaderScreen` 对 `chapters.isEmpty` 兜底显示提示避免 `RangeError`；移除未使用的 `_uiVisible` 状态避免鼠标移动触发整页 `setState`；顶栏书名左右留白设为 `128px` 避免最小窗口（`480px`）下标题被挤没；`MainFlutterWindow.swift` 同步监听 `didMoveNotification` 并用 `NSScreen.screens` 判断多屏可见性。
+
 ## 7. 测试
 
 ```bash
@@ -280,5 +284,5 @@ flutter test   # 104 个用例，全部通过
 - 应用名显示为"书架"（PRODUCT_NAME），但 README/宣传叫"阅读"，勿混用
 - 书架页打开书后由 `_buildMainArea()` 直接切换为 `ReaderScreen`（非路由跳转），返回用 `onBack` 回调
 - 阅读页分页缓存：`_pagesCache`（仅保留当前章）+ `_paginatedSize`（缓存对应的排版尺寸）。字号/边距变化或尺寸变化时**不作废显示**，由 `_schedulePaginate()` 防抖后重排再替换（见坑 #23，勿改回"一变就 clear"）
-- 书籍数据目录：`~/Library/Containers/com.reader.novelReader/Data/Library/Application Support/novel_reader_books/`（沙箱容器内），每书一个 `{id}.json` + 封面；番茄书 id 形如 `fanqie_7663...`
+- 书籍数据目录：`~/Library/Containers/com.reader.novelReader/Data/Library/Application Support/novel_reader_books/`（沙箱容器内），每书一个 `{id}.json` + `{id}.meta.json` + 封面；番茄书 id 形如 `fanqie_7663...`
 - git 用户：zhiqiang.shen / zhiqiang.shen@nufront.com；远程：`git@github.com:MX-future/novels-read.git`
