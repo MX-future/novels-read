@@ -109,6 +109,19 @@ void main() {
     test('empty 常量是 (0, 0)', () {
       expect(ReadingProgress.empty.chapterIndex, 0);
       expect(ReadingProgress.empty.pageIndex, 0);
+      expect(ReadingProgress.empty.lastReadAt, isNull);
+    });
+
+    test('lastReadAt 往返一致;旧存档缺字段时为 null', () {
+      const progress =
+          ReadingProgress(chapterIndex: 1, pageIndex: 2, lastReadAt: 1700000000000);
+      final restored = ReadingProgress.fromJson(progress.toJson());
+      expect(restored.lastReadAt, 1700000000000);
+
+      final legacy = ReadingProgress.fromJson(const {'chapter': 1, 'page': 2});
+      expect(legacy.lastReadAt, isNull);
+      // 无时间戳时不写入 JSON,避免旧版读到陌生字段
+      expect(legacy.toJson().containsKey('lastReadAt'), isFalse);
     });
   });
 }

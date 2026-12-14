@@ -12,6 +12,7 @@ import '../services/progress_store.dart';
 import '../services/txt_importer.dart';
 import '../services/watch_folder_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/book_sort.dart';
 import '../widgets/book_grid_item.dart';
 import '../widgets/book_sidebar_tile.dart';
 import 'fanqie_import_dialog.dart';
@@ -111,7 +112,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final progress = await ProgressStore.loadAll();
     if (!mounted) return;
     setState(() {
-      _books = books;
+      // 最近阅读的排最前(番茄那种),没读过的按书名跟在后面
+      _books = sortByRecentRead(books, progress);
       _progress = progress;
       _loading = false;
     });

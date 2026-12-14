@@ -26,10 +26,16 @@ class ProgressStore {
     return all[bookId] ?? ReadingProgress.empty;
   }
 
+  /// 保存进度。未显式带 [ReadingProgress.lastReadAt] 时自动打上当前时间,
+  /// 让书架能按「最近阅读」排序(所有调用点无需各自处理时间戳)。
   static Future<void> save(String bookId, ReadingProgress progress) async {
     final prefs = await SharedPreferences.getInstance();
     final all = await loadAll();
-    all[bookId] = progress;
+    all[bookId] = progress.lastReadAt == null
+        ? progress.copyWith(
+            lastReadAt: DateTime.now().millisecondsSinceEpoch,
+          )
+        : progress;
     await prefs.setString(
       _key,
       jsonEncode(all.map((k, v) => MapEntry(k, v.toJson()))),

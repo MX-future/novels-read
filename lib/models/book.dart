@@ -99,16 +99,37 @@ class ReadingProgress {
   final int chapterIndex;
   final int pageIndex;
 
-  const ReadingProgress({required this.chapterIndex, required this.pageIndex});
+  /// 最后一次阅读时间(毫秒时间戳),书架按它倒序排出「最近阅读」。
+  /// 旧存档没有这个字段 → null,视为未读。
+  final int? lastReadAt;
+
+  const ReadingProgress({
+    required this.chapterIndex,
+    required this.pageIndex,
+    this.lastReadAt,
+  });
+
+  ReadingProgress copyWith({
+    int? chapterIndex,
+    int? pageIndex,
+    int? lastReadAt,
+  }) =>
+      ReadingProgress(
+        chapterIndex: chapterIndex ?? this.chapterIndex,
+        pageIndex: pageIndex ?? this.pageIndex,
+        lastReadAt: lastReadAt ?? this.lastReadAt,
+      );
 
   Map<String, dynamic> toJson() => {
         'chapter': chapterIndex,
         'page': pageIndex,
+        if (lastReadAt != null) 'lastReadAt': lastReadAt,
       };
 
   factory ReadingProgress.fromJson(Map<String, dynamic> json) => ReadingProgress(
         chapterIndex: json['chapter'] as int? ?? 0,
         pageIndex: json['page'] as int? ?? 0,
+        lastReadAt: json['lastReadAt'] as int?,
       );
 
   static const empty = ReadingProgress(chapterIndex: 0, pageIndex: 0);

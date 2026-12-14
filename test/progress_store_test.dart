@@ -88,7 +88,28 @@ void main() {
       final raw = prefs.getString('reading_progress_v1');
       expect(raw, isNotNull);
       final decoded = jsonDecode(raw!) as Map<String, dynamic>;
-      expect(decoded[bookId], {'chapter': 2, 'page': 7});
+      final entry = decoded[bookId] as Map<String, dynamic>;
+      expect(entry['chapter'], 2);
+      expect(entry['page'], 7);
+      // save 会自动打阅读时间戳,供书架「最近阅读」排序
+      expect(entry['lastReadAt'], isA<int>());
+    });
+
+    test('save 未带 lastReadAt 时自动补时间戳', () async {
+      await ProgressStore.save(bookId, const ReadingProgress(chapterIndex: 1, pageIndex: 1));
+      final restored = await ProgressStore.load(bookId);
+      expect(restored.lastReadAt, isNotNull);
+      expect(restored.lastReadAt! > 0, isTrue);
+    });
+
+    test('save 显式带 lastReadAt 时保留原值', () async {
+      const stamp = 1700000000000;
+      await ProgressStore.save(
+        bookId,
+        const ReadingProgress(chapterIndex: 1, pageIndex: 1, lastReadAt: stamp),
+      );
+      final restored = await ProgressStore.load(bookId);
+      expect(restored.lastReadAt, stamp);
     });
   });
 }
