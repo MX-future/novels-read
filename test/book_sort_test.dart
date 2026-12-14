@@ -44,6 +44,24 @@ void main() {
       expect(sorted.map((b) => b.id).toList(), ['b', 'a', 'x', 'y']);
     });
 
+    test('有进度但无时间戳的旧存档排在未读之前', () {
+      final books = [
+        _meta('n1', '新书 1'),
+        _meta('old', '老书'),
+        _meta('n2', '新书 2'),
+        _meta('recent', '刚读的'),
+      ];
+      final progress = {
+        'old': const ReadingProgress(chapterIndex: 88, pageIndex: 2),
+        'recent': const ReadingProgress(chapterIndex: 1, pageIndex: 0, lastReadAt: 500),
+        // 打开过但没翻页 → 归入未读
+        'n1': const ReadingProgress(chapterIndex: 0, pageIndex: 0),
+      };
+
+      final sorted = sortByRecentRead(books, progress);
+      expect(sorted.map((b) => b.id).toList(), ['recent', 'old', 'n1', 'n2']);
+    });
+
     test('无任何进度时顺序不变', () {
       final books = [_meta('a', 'A'), _meta('b', 'B')];
       final sorted = sortByRecentRead(books, const {});
