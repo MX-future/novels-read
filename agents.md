@@ -62,7 +62,7 @@ curl -s -H "Authorization: token $TOKEN" -H "Content-Type: application/zip" \
 ```
 lib/
 ├── main.dart                    # 入口，启动时加载设置/进度
-├── models/book.dart             # Book / Chapter 模型（id, title, author, chapters, coverPath）
+├── models/book.dart             # Book / Chapter / BookMeta / ReadingProgress（含 lastReadAt）模型
 ├── screens/
 │   ├── library_screen.dart      # 书架页：侧边栏 + 书库网格 + 空状态 + 打开书切换 ReaderScreen
 │   ├── fanqie_import_dialog.dart# 番茄在线导入对话框（链接/ID → 确认书籍与范围 → 可选登录Cookie → 进度下载）
@@ -90,6 +90,7 @@ lib/
 ├── utils/
 │   ├── html_text.dart           # HTML → 纯文本（保留段落结构）
 │   ├── book_id.dart             # 书籍 id 生成（纯函数，供 epub/txt 共用）
+│   ├── book_sort.dart           # 书架排序：最近阅读优先（纯函数，可单测）
 │   └── pagination.dart          # TextPaginator：TextPainter 按行分页
 └── widgets/
     ├── book_grid_item.dart      # 书库网格卡片（封面 + 书名 + 进度条）
@@ -112,6 +113,7 @@ test/                            # 101 个用例（pagination/settings/progress/
 ### 书架页（library_screen.dart）
 - 左侧侧边栏：书籍列表（含阅读进度 %），支持折叠；导入按钮（file_picker，多选）+ 文件夹批量导入（次级方形按钮）+ 在线导入(番茄)次级按钮 + 自动导入目录入口
 - 右侧书库网格：封面 + 书名 + 阅读进度条（动态列数，`max(3, width/180)`）
+- **排序**：最近阅读的排最前（`utils/book_sort.dart` 的 `sortByRecentRead`），依据 `ReadingProgress.lastReadAt` 时间戳倒序；从未读过的（或旧存档无时间戳的）排在后面，保持 `EpubService.listBooks` 的书名顺序。时间戳由 `ProgressStore.save` 自动补齐，调用方无需关心。排序在 `_refresh()` 统一做，因此侧边栏与网格顺序一致，从阅读页退出（`_closeBook` → `_refresh`）后自动重排
 - 键盘：`←/→` 翻页（书架网格）、`↑/↓` 切换章节、空格翻页
 - 顶部留出 macOS 交通灯区域（40px）
 - 空书架：两个居中按钮**固定 236 宽**（`SizedBox(width: 236)`），避免文字长短造成宽窄不一
